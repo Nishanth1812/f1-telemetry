@@ -1,4 +1,10 @@
+<p align="center">
+  <img src="docs/brand/banner.png" width="100%" alt="F1 Telemetry Lab: synthetic vehicle telemetry, contract-driven streaming, and Parquet replay.">
+</p>
+
 # F1 Telemetry Lab
+
+[Website](https://nishanth1812.github.io/f1-telemetry/) &middot; [Brand guide](docs/brand/README.md)
 
 A Python/TypeScript telemetry platform using a simulated Formula car. Run an
 experiment, inspect its traces, save the complete run to Parquet, restart the
