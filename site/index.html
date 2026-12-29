@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F1 Telemetry Lab — Synthetic vehicle telemetry &amp; replay platform</title>
+<meta name="description" content="Python/TypeScript synthetic vehicle telemetry platform with contract-generated schemas, 100 Hz fixed-step physics, bounded 30 Hz streaming, Parquet replay, and diagnostics.">
+<meta property="og:title" content="F1 Telemetry Lab">
+<meta property="og:description" content="Contract-driven synthetic vehicle telemetry platform with live dashboards, durable Parquet replay, and diagnostics.">
+<meta property="og:image" content="https://nishanth1812.github.io/f1-telemetry/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --surface: #0b0f14;
+  --raised: #131a22;
+  --card: #10161d;
+  --border: #2a3542;
+  --border-subtle: #1e2733;
+  --text: #e8edf2;
+  --muted: #93a2b8;
+  --faint: #6f8096;
+  --accent: #58a6ff;
+  --fl: #58a6ff;
+  --fr: #d2a8ff;
+  --rl: #3fb950;
+  --rr: #f0883e;
+  --warn: #d8a026;
+  --display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: 15.5px/1.6 var(--sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+code, pre { font-family: var(--mono); }
+
+.wrap { max-width: 74rem; margin: 0 auto; padding: 0 1.5rem; }
+
+/* Pit-wall header */
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  color: var(--text);
+  font: 700 1.15rem/1 var(--display);
+  letter-spacing: -.02em;
+}
+.brand:hover { text-decoration: none; }
+.telemetry-strip {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font: 500 .76rem/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.telemetry-strip b { color: var(--text); font-weight: 600; }
+.nav { display: flex; align-items: center; gap: 1.35rem; font-size: .88rem; }
+.nav a { color: var(--muted); }
+.nav a:hover { color: var(--text); text-decoration: none; }
+.nav .gh-btn {
+  color: #07111b;
+  background: var(--accent);
+  padding: .42rem .9rem;
+  border-radius: 5px;
+  font: 600 .84rem/1 var(--display);
+}
+.nav .gh-btn:hover { background: #79c0ff; color: #07111b; }
+
+/* Hero */
+.hero {
+  padding: 3rem 0 2.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: 1.35rem;
+  padding: .42rem .8rem;
+  border: 1px solid rgba(216, 160, 38, .45);
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+  background: rgba(216, 160, 38, .08);
+  font: 500 .78rem/1.35 var(--mono);
+  color: #f0ca6b;
+}
+.hero-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .75fr);
+  gap: 2.5rem;
+  align-items: end;
+  margin-bottom: 2.25rem;
+}
+.hero-head > * { min-width: 0; }
+h1 {
+  margin: 0 0 .85rem;
+  font: 700 clamp(2.15rem, 4.6vw, 3.45rem)/1.04 var(--display);
+  letter-spacing: -.03em;
+}
+.lead {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted);
+  font-size: 1.02rem;
+}
+.clock-panel {
+  padding: 1rem 1.15rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.clock-panel-title {
+  margin: 0 0 .65rem;
+  font: 600 .7rem/1 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.clock-row {
+  display: flex;
+  justify-content: space-between;
+  padding: .4rem 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: .82rem;
+}
+.clock-row span { color: var(--muted); }
+.clock-row strong { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Real dashboard bezel */
+.bezel {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card);
+}
+.bezel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .6rem 1rem;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  font: 500 .75rem/1 var(--mono);
+  color: var(--muted);
+}
+.dot-live {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rl);
+  margin-right: .45rem;
+}
+.bezel img { display: block; width: 100%; height: auto; }
+.bezel figcaption {
+  padding: .75rem 1rem;
+  border-top: 1px solid var(--border);
+  font-size: .84rem;
+  color: var(--muted);
+}
+
+/* Sections */
+section {
+  padding: 3.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+section:last-of-type { border-bottom: 0; }
+.kicker {
+  margin: 0 0 .45rem;
+  font: 600 .72rem/1 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h2 {
+  margin: 0 0 .55rem;
+  font: 700 clamp(1.45rem, 2.8vw, 2.05rem)/1.14 var(--display);
+  letter-spacing: -.025em;
+}
+.sub { margin: 0 0 1.75rem; max-width: 64ch; color: var(--muted); }
+
+/* Single-source contract schematic */
+.pipe-box {
+  padding: 1.35rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.pipe-svg { display: block; width: 100%; min-width: 680px; height: auto; }
+
+/* Four-corner architecture grid (matching dashboard corners) */
+.corners {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.corners > * { min-width: 0; }
+.corner-card {
+  padding: 1.05rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--c);
+  border-radius: 5px;
+}
+.corner-card .c-tag {
+  font: 600 .7rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--c);
+  margin-bottom: .45rem;
+}
+.corner-card h3 {
+  margin: 0 0 .4rem;
+  font: 600 .98rem/1.25 var(--display);
+}
+.corner-card p { margin: 0; font-size: .85rem; color: var(--muted); }
+
+/* Measured loopback benchmark interactive telemetry */
+.bench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+.bench-grid > * { min-width: 0; }
+.wl-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-bottom: 1rem;
+}
+.wl-btn {
+  padding: .48rem .78rem;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: 500 .8rem/1 var(--mono);
+  cursor: pointer;
+}
+.wl-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+  background: rgba(88, 166, 255, .12);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-bottom: 1.15rem;
+}
+.tile {
+  padding: .85rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.tile dt { font: 500 .7rem/1 var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.tile dd {
+  margin: .4rem 0 0;
+  font: 700 1.45rem/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.tile dd.good { color: var(--rl); }
+.tile dd.amber { color: var(--warn); }
+
+.chart-card {
+  padding: 1.15rem 1.25rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.chart-title {
+  margin: 0 0 .25rem;
+  font: 600 .78rem/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.chart-sub { margin: 0 0 .9rem; font-size: .82rem; color: var(--muted); }
+
+/* Run & Limits split */
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .95fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+.two-col > * { min-width: 0; }
+.term {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.term-head {
+  padding: .55rem 1rem;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  font: 500 .74rem/1 var(--mono);
+  color: var(--muted);
+}
+.term pre {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  font: .81rem/1.7 var(--mono);
+}
+.cm { color: var(--faint); }
+.limits-box {
+  padding: 1.25rem 1.35rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.limits-box h3 { margin: 0 0 .65rem; font: 600 1.02rem/1.25 var(--display); }
+.limits-box ul { margin: 0; padding-left: 1.15rem; color: var(--muted); font-size: .9rem; }
+.limits-box li { margin-bottom: .5rem; }
+
+footer {
+  border-top: 1px solid var(--border);
+  padding: 2rem 0 3rem;
+  font-size: .86rem;
+  color: var(--muted);
+}
+.foot-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem 2rem;
+}
+.foot-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+
+@media (max-width: 60rem) {
+  .hero-head, .bench-grid, .two-col { grid-template-columns: minmax(0, 1fr); }
+  .corners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .telemetry-strip { display: none; }
+}
+@media (max-width: 36rem) {
+  .corners, .tiles { grid-template-columns: minmax(0, 1fr); }
+  .nav a:not(.gh-btn) { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="./">
+      <img src="mark.svg" alt="" width="34" height="34">
+      <span>F1 Telemetry Lab</span>
+    </a>
+    <div class="telemetry-strip" aria-label="Platform rates">
+      <span>SIM <b>100 Hz</b></span>
+      <span>DELIVERY <b>30 Hz</b></span>
+      <span>STORAGE <b>Parquet</b></span>
+      <span>LICENSE <b>Apache-2.0</b></span>
+    </div>
+    <nav class="nav" aria-label="Primary">
+      <a href="#contract">Contract</a>
+      <a href="#benchmarks">Measured</a>
+      <a href="#run">Run</a>
+      <a class="gh-btn" href="https://github.com/Nishanth1812/f1-telemetry">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div class="notice">SYNTHETIC &amp; UNCALIBRATED CAR &middot; Demonstrates telemetry contracts, async delivery, Parquet replay &amp; diagnostics &mdash; not real F1 car prediction.</div>
+
+      <div class="hero-head">
+        <div>
+          <h1>Run an experiment. Inspect every trace. Replay after restart.</h1>
+          <p class="lead">A Python 3.12 and TypeScript telemetry platform around a deterministic simulated Formula vehicle. Scenarios run at 100 Hz, stream bounded 30 Hz batches over WebSockets, save immutable Parquet runs, and compare recorded experiments side by side.</p>
+        </div>
+        <aside class="clock-panel" aria-label="Clock boundaries">
+          <p class="clock-panel-title">Clock &amp; Storage Boundaries</p>
+          <div class="clock-row"><span>Retained physics frames</span><strong>100 Hz (NumPy/Numba)</strong></div>
+          <div class="clock-row"><span>WebSocket batch delivery</span><strong>up to 30 Hz</strong></div>
+          <div class="clock-row"><span>Durable run format</span><strong>Immutable Parquet</strong></div>
+          <div class="clock-row"><span>Stalled viewer policy</span><strong>Bounded queue &rarr; drop</strong></div>
+        </aside>
+      </div>
+
+      <figure class="bezel">
+        <div class="bezel-bar">
+          <span><i class="dot-live"></i>LIVE DASHBOARD CAPTURE &middot; STANDING LAUNCH 100% THROTTLE</span>
+          <span>186.6 km/h &middot; 11,416 rpm &middot; GEAR 4</span>
+        </div>
+        <img src="dashboard.png" alt="F1 Telemetry Lab React dashboard showing live vehicle telemetry, channel trace graph, saved tests replay controls, and four-corner tyre and brake panels">
+        <figcaption>Actual capture from <code>f1-serve --web-root web/dist</code>. Choose a standing launch, braking run, or constant-radius corner, save the Parquet run, restart the server, and replay or compare any two runs.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <section id="contract">
+    <div class="wrap">
+      <p class="kicker">Single Channel Contract</p>
+      <h2>One schema file drives Python, Arrow, and TypeScript</h2>
+      <p class="sub"><code>channels.yaml</code> is the single source of truth. Code generation produces the Python channel registry, Arrow/Parquet schemas, and TypeScript dashboard metadata; CI checks drift, idempotence, and rate edits all the way to Chrome.</p>
+
+      <div class="pipe-box">
+        <svg class="pipe-svg" viewBox="0 0 920 170" role="img" aria-label="Pipeline from channels.yaml and car_spec.yaml through deterministic physics, sensor/CAN-FD bus, bounded WebSocket hub, to React dashboard and Parquet storage">
+          <defs>
+            <marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 1 L9 5 L0 9 Z" fill="#58a6ff"/>
+            </marker>
+          </defs>
+          <g fill="none" stroke="#58a6ff" stroke-width="1.5">
+            <line x1="176" y1="85" x2="226" y2="85" marker-end="url(#fa)"/>
+            <line x1="398" y1="85" x2="448" y2="85" marker-end="url(#fa)"/>
+            <line x1="620" y1="62" x2="682" y2="46" marker-end="url(#fa)"/>
+            <line x1="620" y1="108" x2="682" y2="124" marker-end="url(#fa)"/>
+          </g>
+          <g font-family="IBM Plex Mono, monospace">
+            <rect x="12" y="40" width="164" height="90" rx="5" fill="#0b0f14" stroke="#58a6ff"/>
+            <text x="26" y="68" font-size="12.5" font-weight="600" fill="#e8edf2">channels.yaml</text>
+            <text x="26" y="88" font-size="10.5" fill="#93a2b8">car_spec.yaml</text>
+            <text x="26" y="112" font-size="10" fill="#58a6ff">f1-check-contract</text>
+
+            <rect x="234" y="40" width="164" height="90" rx="5" fill="#0b0f14" stroke="#2a3542"/>
+            <text x="248" y="68" font-size="12.5" font-weight="600" fill="#e8edf2">100 Hz Physics</text>
+            <text x="248" y="88" font-size="10.5" fill="#93a2b8">NumPy / Numba</text>
+            <text x="248" y="112" font-size="10" fill="#3fb950">Sensor + CAN-FD</text>
+
+            <rect x="456" y="40" width="164" height="90" rx="5" fill="#0b0f14" stroke="#2a3542"/>
+            <text x="470" y="68" font-size="12.5" font-weight="600" fill="#e8edf2">Async Hub</text>
+            <text x="470" y="88" font-size="10.5" fill="#93a2b8">Bounded queues</text>
+            <text x="470" y="112" font-size="10" fill="#d8a026">30 Hz WS batches</text>
+
+            <rect x="690" y="14" width="214" height="62" rx="5" fill="#0b0f14" stroke="#2a3542"/>
+            <text x="704" y="40" font-size="12" font-weight="600" fill="#e8edf2">React + TS Dashboard</text>
+            <text x="704" y="60" font-size="10.5" fill="#93a2b8">Traces, corners, compare</text>
+
+            <rect x="690" y="94" width="214" height="62" rx="5" fill="#0b0f14" stroke="#2a3542"/>
+            <text x="704" y="120" font-size="12" font-weight="600" fill="#e8edf2">Immutable Parquet</text>
+            <text x="704" y="140" font-size="10.5" fill="#93a2b8">Hashes, provenance, replay</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="corners">
+        <div class="corner-card" style="--c:var(--fl)">
+          <div class="c-tag">FL &middot; Contract</div>
+          <h3>Zero schema drift</h3>
+          <p>Python registries, Arrow schemas, and TypeScript channel metadata are generated from <code>channels.yaml</code> and checked in CI.</p>
+        </div>
+        <div class="corner-card" style="--c:var(--fr)">
+          <div class="c-tag">FR &middot; Bus &amp; Faults</div>
+          <h3>Sensor &amp; CAN-FD</h3>
+          <p>Contract-driven quantisation, seeded noise, fault injection, CAN-FD scheduling/framing, and annotation-aware replay.</p>
+        </div>
+        <div class="corner-card" style="--c:var(--rl)">
+          <div class="c-tag">RL &middot; Isolation</div>
+          <h3>Stalled-viewer drop</h3>
+          <p>Each viewer owns a bounded output queue. Slow clients are disconnected rather than blocking healthy subscribers.</p>
+        </div>
+        <div class="corner-card" style="--c:var(--rr)">
+          <div class="c-tag">RR &middot; Diagnostics</div>
+          <h3>Residuals &amp; scoring</h3>
+          <p>Validity checks, reduced-order residuals, and multivariate scoring — with synthetic failure modes documented honestly.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="benchmarks">
+    <div class="wrap">
+      <p class="kicker">Measured Loopback Delivery</p>
+      <h2>Observed workstation benchmarks, with caveats</h2>
+      <p class="sub">Single-run baseline measurements from <code>docs/performance.md</code> (Windows, Python 3.12, shared-process clock, seeded contract noise, ~300 KiB/s JSON per healthy reader). Select a workload to inspect its telemetry.</p>
+
+      <div class="bench-grid">
+        <div>
+          <div class="wl-tabs" role="group" aria-label="Benchmark workloads">
+            <button type="button" class="wl-btn" data-wl="0" aria-pressed="true">1 viewer</button>
+            <button type="button" class="wl-btn" data-wl="1" aria-pressed="false">5 viewers</button>
+            <button type="button" class="wl-btn" data-wl="2" aria-pressed="false">10 viewers</button>
+            <button type="button" class="wl-btn" data-wl="3" aria-pressed="false">5 incl. slow reader</button>
+          </div>
+          <dl class="tiles" style="margin-top:0">
+            <div class="tile"><dt>Healthy Rate</dt><dd class="good" id="m-rate">30.03 Hz</dd></div>
+            <div class="tile"><dt>Worst Healthy p95</dt><dd class="amber" id="m-p95">63.71 ms</dd></div>
+            <div class="tile"><dt>Process CPU</dt><dd id="m-cpu">4.609 s</dd></div>
+            <div class="tile"><dt>Peak Traced Python</dt><dd id="m-mem">0.185 MiB</dd></div>
+          </dl>
+          <p style="margin:0;font-size:.86rem;color:var(--muted)" id="m-note">10.007 s loopback window. Average cadence stays near the 30 Hz target; tail delay shows this is not a hard real-time guarantee. See <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/performance.md">docs/performance.md</a> for measurement boundaries.</p>
+        </div>
+
+        <figure class="chart-card" style="margin:0">
+          <p class="chart-title">Healthy cadence (Hz) vs worst healthy p95 delay (ms)</p>
+          <p class="chart-sub">Shared-process loopback with detailed contract batches.</p>
+          <svg viewBox="0 0 460 198" style="display:block;width:100%;height:auto" role="img" aria-label="Bar chart comparing healthy viewer rate near 30 Hz and worst healthy p95 latency from 29.49 ms to 148.68 ms across workloads">
+            <g font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">
+              <text x="115" y="16">RATE (Hz)</text>
+              <text x="275" y="16">WORST p95 (ms)</text>
+            </g>
+            <!-- Row 0 -->
+            <g class="bar-row" data-row="0">
+              <text x="0" y="52" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#e8edf2">1 viewer</text>
+              <rect x="115" y="38" width="120" height="18" rx="2" fill="#3fb950"/>
+              <text x="242" y="51" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">30.03</text>
+              <rect x="275" y="38" width="60" height="18" rx="2" fill="#d8a026"/>
+              <text x="342" y="51" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">63.71</text>
+            </g>
+            <!-- Row 1 -->
+            <g class="bar-row" data-row="1">
+              <text x="0" y="92" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#e8edf2">5 viewers</text>
+              <rect x="115" y="78" width="119.8" height="18" rx="2" fill="#3fb950"/>
+              <text x="242" y="91" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">29.98</text>
+              <rect x="275" y="78" width="28" height="18" rx="2" fill="#d8a026"/>
+              <text x="310" y="91" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">29.49</text>
+            </g>
+            <!-- Row 2 -->
+            <g class="bar-row" data-row="2">
+              <text x="0" y="132" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#e8edf2">10 viewers</text>
+              <rect x="115" y="118" width="120" height="18" rx="2" fill="#3fb950"/>
+              <text x="242" y="131" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">30.02</text>
+              <rect x="275" y="118" width="28.2" height="18" rx="2" fill="#d8a026"/>
+              <text x="310" y="131" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">29.63</text>
+            </g>
+            <!-- Row 3 -->
+            <g class="bar-row" data-row="3">
+              <text x="0" y="172" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#e8edf2">5 + slow</text>
+              <rect x="115" y="158" width="120" height="18" rx="2" fill="#3fb950"/>
+              <text x="242" y="171" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">30.02</text>
+              <rect x="275" y="158" width="140" height="18" rx="2" fill="#d8a026"/>
+              <text x="421" y="171" font-family="IBM Plex Mono, monospace" font-size="10" fill="#93a2b8">148.7</text>
+            </g>
+          </svg>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="run">
+    <div class="wrap two-col">
+      <div>
+        <p class="kicker">Run &amp; Verify</p>
+        <h2>Start the lab locally</h2>
+        <div class="term">
+          <div class="term-head">Python 3.12 (uv) &middot; Node.js 22.12+ &middot; http://localhost:8765</div>
+          <pre tabindex="0"><code>uv sync --frozen
+npm ci --prefix web
+npm run build --prefix web
+uv run f1-serve --web-root web/dist
+
+<span class="cm"># Read-only looping recording or Docker stack</span>
+uv run f1-demo
+docker compose --profile lab up --build lab</code></pre>
+        </div>
+      </div>
+
+      <div class="limits-box">
+        <p class="kicker">Documented Limits</p>
+        <h3>What this lab does not claim</h3>
+        <ul>
+          <li>Aero, tyre, thermal, and powertrain coefficients remain synthetic; see <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/calibration.md">calibration notes</a>.</li>
+          <li>The dashboard streams precomputed scenarios and replays Parquet runs — it is not an interactive driving simulator.</li>
+          <li>Short synthetic detection records do not establish a real-world false-alarm rate; see <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/detection.md">detection evaluation</a>.</li>
+          <li><code>/healthz</code> reports readiness, viewer counts, and slow-viewer drops; local binding and origin checks are enabled by default.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div>F1 Telemetry Lab &middot; Apache-2.0 (see THIRD_PARTY_NOTICES.md for attributed track data)</div>
+    <div class="foot-links">
+      <a href="https://github.com/Nishanth1812/f1-telemetry">Repository</a>
+      <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/architecture.md">Architecture</a>
+      <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/case-study.md">Case study</a>
+      <a href="https://github.com/Nishanth1812/f1-telemetry/blob/main/docs/brand/README.md">Brand guide</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const workloads = [
+  { rate: '30.03 Hz', p95: '63.71 ms', cpu: '4.609 s', mem: '0.185 MiB', note: '10.007 s loopback window. Average cadence stays near the 30 Hz target; tail delay shows this is not a hard real-time guarantee.' },
+  { rate: '29.98 Hz', p95: '29.49 ms', cpu: '4.500 s', mem: '0.479 MiB', note: '9.987 s window across five healthy detailed readers (~300 KiB/s JSON each).' },
+  { rate: '30.02 Hz', p95: '29.63 ms', cpu: '4.672 s', mem: '0.870 MiB', note: '10.005 s window with ten concurrent readers; Python allocation tracing enabled.' },
+  { rate: '30.02 Hz', p95: '148.68 ms', cpu: '5.438 s', mem: '1.026 MiB', note: '15.015 s window where reader 0 pauses 0.5 s per receive; the four healthy readers continue near 30 Hz.' }
+];
+const btns = [...document.querySelectorAll('.wl-btn')];
+function pick(i) {
+  const w = workloads[i];
+  btns.forEach((b, idx) => b.setAttribute('aria-pressed', String(idx === i)));
+  document.getElementById('m-rate').textContent = w.rate;
+  document.getElementById('m-p95').textContent = w.p95;
+  document.getElementById('m-cpu').textContent = w.cpu;
+  document.getElementById('m-mem').textContent = w.mem;
+  document.getElementById('m-note').textContent = w.note;
+}
+btns.forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.wl))));
+</script>
+</body>
+</html>
